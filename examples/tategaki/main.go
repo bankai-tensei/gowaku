@@ -4,7 +4,6 @@
 // text set horizontally and justified.
 //
 //	tategaki                  opens the window
-//	tategaki -png out.png     draws one frame to a file and exits
 //	tategaki -lines -height 448 [-vertical] [-justify]
 //	                          prints where stdin breaks into lines, for
 //	                          comparing with other typesetting programs
@@ -20,7 +19,6 @@ import (
 
 	"github.com/bankai-tensei/gowaku"
 	"github.com/bankai-tensei/gowaku/geom"
-	"github.com/bankai-tensei/gowaku/internal/shot"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/text"
@@ -139,17 +137,7 @@ func printLines(r io.Reader, length float32, st text.Style) error {
 	return err
 }
 
-func screenshot(path string) error {
-	h, err := shot.Open(page{}, shot.Options{Width: windowWidth, Height: windowHeight, Theme: shot.DefaultTheme()})
-	if err != nil {
-		return err
-	}
-	defer h.Close()
-	return h.Screenshot(path)
-}
-
 func main() {
-	pngPath := flag.String("png", "", "write one frame to this file and exit")
 	lines := flag.Bool("lines", false, "print the line breaks of stdin and exit")
 	length := flag.Float64("height", 30*fontSize, "line length for -lines")
 	size := flag.Float64("size", fontSize, "font size for -lines")
@@ -162,8 +150,7 @@ func main() {
 	flag.Parse()
 
 	var err error
-	switch {
-	case *lines:
+	if *lines {
 		st := text.Style{Size: float32(*size), Family: *family, Indent: float32(*indent * *size)}
 		if *vertical {
 			st.Orientation = text.Vertical
@@ -178,9 +165,7 @@ func main() {
 			st.Kinsoku = jlreq.Oikomi
 		}
 		err = printLines(os.Stdin, float32(*length), st)
-	case *pngPath != "":
-		err = screenshot(*pngPath)
-	default:
+	} else {
 		err = gowaku.Run(gowaku.App{Title: "gowaku: tategaki", Width: windowWidth, Height: windowHeight, Home: page{}})
 	}
 	if err != nil {

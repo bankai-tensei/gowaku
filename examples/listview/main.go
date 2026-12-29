@@ -4,17 +4,12 @@
 //	listview -measured             100,000 rows of wrapping text, whose
 //	                               heights the list measures as they come
 //	                               into view, with buttons that jump
-//	listview -png out.png          draws one frame to a file and exits
-//	listview -bench 3s             scrolls without waiting for vertical blank
-//	                               and prints frame rates
 package main
 
 import (
 	"flag"
 	"fmt"
 	"log"
-	"runtime"
-	"time"
 
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
@@ -24,9 +19,7 @@ import (
 	"github.com/bankai-tensei/gowaku/widgets/control"
 
 	"github.com/bankai-tensei/gowaku"
-	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
-	"github.com/bankai-tensei/gowaku/internal/shot"
 )
 
 const rows = 10000
@@ -110,66 +103,13 @@ func (s *measuredState) Build(ctx gowaku.BuildContext) gowaku.Widget {
 
 const measuredRows = 100000
 
-// bench scrolls down the list for a while, a few notches per wheel event.
-func bench(root gowaku.Widget, length time.Duration) error {
-	h, err := shot.Open(root, shot.Options{Width: 800, Height: 900, Immediate: true, Theme: shot.DefaultTheme()})
-	if err != nil {
-		return err
-	}
-	defer h.Close()
-	fmt.Println("adapter:", h.AdapterName)
-	if _, err := h.Frame(); err != nil {
-		return err
-	}
-	var before, after runtime.MemStats
-	runtime.ReadMemStats(&before)
-	start := time.Now()
-	frames := 0
-	var worst, busy time.Duration
-	var slow []int
-	instances := 0
-	for time.Since(start) < length {
-		begin := time.Now()
-		if frames%6 == 0 {
-			h.Tree.DispatchPointer(core.PointerEvent{
-				Kind: core.PointerScroll, Pos: geom.Offset{X: 200, Y: 200}, Scroll: geom.Offset{Y: -3},
-			})
-		}
-		if instances, err = h.Frame(); err != nil {
-			return err
-		}
-		h.Pump()
-		took := time.Since(begin)
-		busy += took
-		worst = max(worst, took)
-		if took > time.Second/120 {
-			slow = append(slow, frames)
-		}
-		frames++
-	}
-	runtime.ReadMemStats(&after)
-	total := time.Since(start)
-	fmt.Printf("%d frames, %.1f fps, mean %.2f ms, worst %.2f ms, over 8.3 ms: frames %v, %d instances, %.1f allocs/frame\n",
-		frames, float64(frames)/total.Seconds(), float64(busy.Microseconds())/1000/float64(frames),
-		float64(worst.Microseconds())/1000, slow, instances, float64(after.Mallocs-before.Mallocs)/float64(frames))
-	return nil
-}
-
-func screenshot(root gowaku.Widget, path string) error {
-	h, err := shot.Open(root, shot.Options{Width: 480, Height: 360, Theme: shot.DefaultTheme()})
-	if err != nil {
-		return err
-	}
-	defer h.Close()
-	return h.Screenshot(path)
-}
+// star is the icon of the rows.
+const star = "M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.8 5.5 21l2-7.5L2 9h7z"
 
 func main() {
-	pngPath := flag.String("png", "", "write one frame to this file and exit")
-	length := flag.Duration("bench", 0, "scroll for this long and print frame rates")
 	measured := flag.Bool("measured", false, "show rows of wrapping text whose heights the list measures")
 	flag.Parse()
-	icon, err := paint.ParseSVGPath("M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.8 5.5 21l2-7.5L2 9h7z")
+	icon, err := paint.ParseSVGPath(star)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -177,15 +117,7 @@ func main() {
 	if *measured {
 		root = measuredPage{}
 	}
-	switch {
-	case *length > 0:
-		err = bench(root, *length)
-	case *pngPath != "":
-		err = screenshot(root, *pngPath)
-	default:
-		err = gowaku.Run(gowaku.App{Title: "gowaku: listview", Width: 480, Height: 640, Home: root})
-	}
-	if err != nil {
+	if err := gowaku.Run(gowaku.App{Title: "gowaku: listview", Width: 480, Height: 640, Home: root}); err != nil {
 		log.Fatal(err)
 	}
 }

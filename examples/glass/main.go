@@ -3,22 +3,13 @@
 //
 //	glass                         opens the window; the button opens the dialog
 //	glass -dark                   the same in the dark theme
-//	glass -png out.png            draws one frame with the dialog open and exits
-//	glass -bench 10s              measures frames with the dialog open, without
-//	                              waiting for vertical blank, and prints the
-//	                              CPU and GPU time of a frame
-//	glass -bench 10s -vulkan -gpu high
-//	                              the same with Vulkan on the fast GPU
-//
-// The measuring window is 1280 by 720 logical pixels, 1920 by 1080 physical at a
-// scale of 150%. The dialog is as wide as a dialog gets, 560 logical pixels.
+//	glass -glass=false            opens the opaque dialog, to compare
 package main
 
 import (
 	"flag"
 	"fmt"
 	"log"
-	"slices"
 	"time"
 
 	"github.com/bankai-tensei/gowaku/widgets/basic"
@@ -28,12 +19,9 @@ import (
 	"github.com/bankai-tensei/gowaku"
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
-	"github.com/bankai-tensei/gowaku/gpu"
-	"github.com/bankai-tensei/gowaku/internal/shot"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/text"
-	"github.com/bankai-tensei/gowaku/theme"
 )
 
 const (
@@ -145,16 +133,11 @@ func (r *renderConveyor) Paint(cv *paint.Canvas, off geom.Offset) {
 // page is the list with a bar on top that opens the dialog.
 type page struct {
 	core.StatelessBase
-	// ctx receives the context below the Overlay, for the measurements.
-	ctx *core.BuildContext
 	// opaque opens the dialog without glass, to compare.
 	opaque bool
 }
 
 func (p page) Build(ctx core.BuildContext) core.Widget {
-	if p.ctx != nil {
-		*p.ctx = ctx
-	}
 	return basic.Stack{Fit: layout.StackExpand, Children: []core.Widget{
 		drift{},
 		basic.Positioned{Right: 24, Bottom: 24, AnchorRight: true, AnchorBottom: true, Child: control.Button{
@@ -179,144 +162,15 @@ func showDialog(ctx core.BuildContext, glass bool) {
 	})
 }
 
-// percentile returns the value below which a share q of sorted lies.
-func percentile(sorted []time.Duration, q float64) time.Duration {
-	if len(sorted) == 0 {
-		return 0
-	}
-	return sorted[min(int(q*float64(len(sorted))), len(sorted)-1)]
-}
-
-func ms(d time.Duration) float64 { return float64(d) / float64(time.Millisecond) }
-
-// open starts a harness with the dialog open and settled.
-func open(opts shot.Options, opaque bool) (*shot.Harness, error) {
-	var ctx core.BuildContext
-	h, err := shot.Open(page{ctx: &ctx, opaque: opaque}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := h.Frame(); err != nil {
-		h.Close()
-		return nil, err
-	}
-	showDialog(ctx, !opaque)
-	// The dialog takes 280 ms to come in.
-	for start := time.Now(); time.Since(start) < 600*time.Millisecond; {
-		if _, err := h.Frame(); err != nil {
-			h.Close()
-			return nil, err
-		}
-		h.Pump()
-	}
-	return h, nil
-}
-
-// bench draws frames for length and prints what a frame cost.
-func bench(opts shot.Options, length time.Duration, opaque bool) error {
-	opts.Immediate = true
-	h, err := open(opts, opaque)
-	if err != nil {
-		return err
-	}
-	defer h.Close()
-	if err := h.EnableGPUTiming(); err != nil {
-		return err
-	}
-	width, height := h.PhysicalSize()
-	backend := "d3d11"
-	if opts.Vulkan {
-		backend = "vulkan"
-	}
-	dialog := "glass"
-	if opaque {
-		dialog = "opaque"
-	}
-	fmt.Printf("%s on %s, %dx%d physical, %s dialog\n", backend, h.AdapterName, width, height, dialog)
-	var cpu, encode, wait, wall, gpuTimes []time.Duration
-	start := time.Now()
-	last := shot.Now()
-	for time.Since(start) < length {
-		ft, err := h.TimedFrame()
-		if err != nil {
-			return err
-		}
-		h.Pump()
-		now := shot.Now()
-		// BeginFrame and EndFrame wait for the GPU and the swap chain; the
-		// work of the CPU is the rest.
-		cpu = append(cpu, ft.Encode+ft.Draw)
-		encode = append(encode, ft.Encode)
-		wait = append(wait, ft.Begin+ft.Present)
-		wall = append(wall, now-last)
-		last = now
-		gpuTimes = h.GPUFrameTimes(gpuTimes)
-	}
-	total := time.Since(start)
-	// The last frames finish on the GPU after the loop.
-	for range 3 {
-		if _, err := h.Frame(); err != nil {
-			return err
-		}
-	}
-	gpuTimes = h.GPUFrameTimes(gpuTimes)
-	for _, s := range [][]time.Duration{cpu, encode, wait, wall, gpuTimes} {
-		slices.Sort(s)
-	}
-	line := func(name string, s []time.Duration) {
-		fmt.Printf("%-28s p50 %6.3f ms  p95 %6.3f ms  max %6.3f ms\n", name, ms(percentile(s, 0.5)), ms(percentile(s, 0.95)), ms(s[len(s)-1]))
-	}
-	fmt.Printf("%d frames in %.1fs, %.0f fps without vsync\n", len(cpu), total.Seconds(), float64(len(cpu))/total.Seconds())
-	line("cpu (encode + draw)", cpu)
-	line("  encode (tree to batch)", encode)
-	line("  waits (begin + present)", wait)
-	line(fmt.Sprintf("gpu (%d frames)", len(gpuTimes)), gpuTimes)
-	line("frame interval", wall)
-	return nil
-}
-
-func screenshot(opts shot.Options, path string, opaque bool) error {
-	h, err := open(opts, opaque)
-	if err != nil {
-		return err
-	}
-	defer h.Close()
-	return h.Screenshot(path)
-}
-
 func main() {
-	pngPath := flag.String("png", "", "write one frame with the dialog open to this file and exit")
-	length := flag.Duration("bench", 0, "measure frames with the dialog open for this long")
 	dark := flag.Bool("dark", false, "use the dark theme")
-	vk := flag.Bool("vulkan", false, "use Vulkan instead of D3D11 (Windows)")
-	power := flag.String("gpu", "low", "low or high: the GPU of a hybrid machine")
-	width := flag.Float64("w", 1280, "width of the window in logical pixels")
-	height := flag.Float64("h", 720, "height of the window in logical pixels")
 	glass := flag.Bool("glass", true, "open the glass dialog; false opens the opaque one, to compare")
 	flag.Parse()
-
-	brightness := theme.BrightnessLight
 	mode := gowaku.ThemeLight
 	if *dark {
-		brightness, mode = theme.BrightnessDark, gowaku.ThemeDark
+		mode = gowaku.ThemeDark
 	}
-	opts := shot.Options{
-		Width: float32(*width), Height: float32(*height),
-		Theme:  theme.Set{}.For(brightness),
-		Vulkan: *vk,
-	}
-	if *power == "high" {
-		opts.Power = gpu.HighPerformance
-	}
-	var err error
-	switch {
-	case *length > 0:
-		err = bench(opts, *length, !*glass)
-	case *pngPath != "":
-		err = screenshot(opts, *pngPath, !*glass)
-	default:
-		err = gowaku.Run(gowaku.App{Title: "gowaku: glass", Width: 900, Height: 640, ThemeMode: mode, Home: page{opaque: !*glass}})
-	}
+	err := gowaku.Run(gowaku.App{Title: "gowaku: glass", Width: 900, Height: 640, ThemeMode: mode, Home: page{opaque: !*glass}})
 	if err != nil {
 		log.Fatal(err)
 	}

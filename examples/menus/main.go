@@ -6,17 +6,13 @@
 //	                          from anywhere, and a right click on the text opens
 //	                          the context menu
 //	menus -dark               the same in the dark theme
-//	menus -png out.png        opens ファイル > 最近使ったファイル from the keyboard,
-//	                          draws one frame and exits
-//	menus -png out.png -context
-//	                          opens the context menu instead
+//	menus -native             keeps the title bar of the OS
 package main
 
 import (
 	"flag"
 	"fmt"
 	"log"
-	"time"
 
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
@@ -28,7 +24,6 @@ import (
 	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/input"
-	"github.com/bankai-tensei/gowaku/internal/shot"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/theme"
 )
@@ -264,77 +259,18 @@ func onOff(v bool) string {
 	return "オフ"
 }
 
-// screenshot opens a menu from the keyboard and writes one frame.
-func screenshot(opts shot.Options, path string, context bool) error {
-	// The harness has no window frame of gowaku, so the menu bar goes under
-	// the title bar of the OS.
-	h, err := shot.Open(editor{native: true}, opts)
-	if err != nil {
-		return err
-	}
-	defer h.Close()
-	settle := func() error {
-		for start := time.Now(); time.Since(start) < 300*time.Millisecond; {
-			if _, err := h.Frame(); err != nil {
-				return err
-			}
-			h.Pump()
-		}
-		return nil
-	}
-	if err := settle(); err != nil {
-		return err
-	}
-	key := func(k input.KeyCode, m input.Modifiers) error {
-		h.Tree.DispatchKey(core.KeyEvent{Key: k, Modifiers: m})
-		return settle()
-	}
-	if context {
-		// Tab to the field, then the menu key.
-		if err := key(input.KeyTab, 0); err != nil {
-			return err
-		}
-		if err := key(input.KeyContextMenu, 0); err != nil {
-			return err
-		}
-		if err := key(input.KeyDown, 0); err != nil {
-			return err
-		}
-	} else {
-		for _, k := range []struct {
-			k input.KeyCode
-			m input.Modifiers
-		}{{input.KeyF, input.ModAlt}, {input.KeyDown, 0}, {input.KeyDown, 0}, {input.KeyRight, 0}, {input.KeyDown, 0}} {
-			if err := key(k.k, k.m); err != nil {
-				return err
-			}
-		}
-	}
-	return h.Screenshot(path)
-}
-
 func main() {
-	pngPath := flag.String("png", "", "open a menu, write one frame to this file and exit")
-	context := flag.Bool("context", false, "with -png, open the context menu")
 	dark := flag.Bool("dark", false, "use the dark theme")
 	native := flag.Bool("native", false, "keep the title bar of the OS")
-	vk := flag.Bool("vulkan", false, "use Vulkan instead of D3D11 (Windows)")
 	flag.Parse()
-
-	brightness := theme.BrightnessLight
 	mode := gowaku.ThemeLight
 	if *dark {
-		brightness, mode = theme.BrightnessDark, gowaku.ThemeDark
+		mode = gowaku.ThemeDark
 	}
-	var err error
-	if *pngPath != "" {
-		err = screenshot(shot.Options{Width: 720, Height: 460, Theme: theme.Set{}.For(brightness), Vulkan: *vk}, *pngPath, *context)
-	} else {
-		err = gowaku.Run(gowaku.App{
-			Title: "gowaku: menus", Width: 860, Height: 500, ThemeMode: mode,
-			CustomFrame: !*native, Home: editor{native: *native},
-		})
-	}
+	err := gowaku.Run(gowaku.App{
+		Title: "gowaku: menus", Width: 860, Height: 500, ThemeMode: mode,
+		CustomFrame: !*native, Home: editor{native: *native},
+	})
 	if err != nil {
 		log.Fatal(err)
 	}

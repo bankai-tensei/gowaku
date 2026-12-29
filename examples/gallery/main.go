@@ -2,13 +2,6 @@
 // a settings window. It follows the light and dark modes of the OS.
 //
 //	gallery                     opens the window
-//	gallery -png out.png        draws one frame to a file and exits
-//	gallery -png out.png -dark  the same in the dark
-//	gallery -png out.png -state hover|focus|dialog|fields|parts|display|forms|date|submit|desktop|desktop-memo|others|navigation|navigation-detail
-//	                            with the page in that state
-//	gallery -png out.png -state disclosure|obscure|selection|grid|viewer|inputs|visual|bars|dock|editors|svg|lines
-//	                            on that page; disclosure-end and the like
-//	                            scroll it to its end
 //	gallery -accent 0x0f766e    takes another accent color
 //	gallery -locale ja|en       speaks that language; the pages are labeled in
 //	                            Japanese, so the words of the library are
@@ -17,9 +10,7 @@ package main
 
 import (
 	"flag"
-	"fmt"
 	"log"
-	"strings"
 	"time"
 
 	"github.com/bankai-tensei/gowaku/widgets/basic"
@@ -31,15 +22,11 @@ import (
 	"golang.org/x/text/language"
 
 	"github.com/bankai-tensei/gowaku"
-	"github.com/bankai-tensei/gowaku/core"
 	"github.com/bankai-tensei/gowaku/geom"
 	"github.com/bankai-tensei/gowaku/icons"
-	"github.com/bankai-tensei/gowaku/input"
-	"github.com/bankai-tensei/gowaku/internal/shot"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/motion"
 	"github.com/bankai-tensei/gowaku/paint"
-	"github.com/bankai-tensei/gowaku/semantics"
 	"github.com/bankai-tensei/gowaku/theme"
 )
 
@@ -58,8 +45,7 @@ func path(data string) *paint.Path {
 // gallery is the window. A locale other than the root one overrides that of the
 // window for everything below, the dialogs and popups opened from there
 // included: the pages are labeled in Japanese, so the words of the library
-// are Japanese too unless -locale says otherwise, whatever the OS speaks. -png
-// has no OS locale to follow at all.
+// are Japanese too unless -locale says otherwise, whatever the OS speaks.
 type gallery struct {
 	gowaku.StatelessBase
 	locale language.Tag
@@ -156,6 +142,7 @@ func (s *galleryState) sidebar(th *theme.Theme) gowaku.Widget {
 // widget of its own that keeps its state, unlike the pages above it, which live
 // in galleryState.
 type extraPage struct {
+	// label names the page in the sidebar, and state in the tests.
 	label, state string
 	build        func() gowaku.Widget
 	// body pages go in the scrolling column of the window, as the pages above
@@ -353,9 +340,6 @@ func (s *galleryState) Build(ctx gowaku.BuildContext) gowaku.Widget {
 }
 
 func main() {
-	pngPath := flag.String("png", "", "write one frame to this file and exit")
-	dark := flag.Bool("dark", false, "use the dark theme with -png")
-	state := flag.String("state", "", "bring the window to this state with -png; see the doc comment for the names")
 	accent := flag.Uint("accent", 0x2f5fd0, "the accent color")
 	localeFlag := flag.String("locale", "", "speak en, or another language, instead of Japanese")
 	flag.Parse()
@@ -369,310 +353,8 @@ func main() {
 		}
 	}
 	themes := theme.FromAccent(geom.Hex(uint32(*accent)))
-	var err error
-	if *pngPath != "" {
-		err = screenshot(*pngPath, themes, *dark, *state, locale)
-	} else {
-		err = gowaku.Run(gowaku.App{Title: "gowaku: gallery", Width: 860, Height: 720, Theme: themes, Locale: locale, Home: gallery{locale: locale}})
-	}
+	err := gowaku.Run(gowaku.App{Title: "gowaku: gallery", Width: 860, Height: 720, Theme: themes, Locale: locale, Home: gallery{locale: locale}})
 	if err != nil {
 		log.Fatal(err)
 	}
-}
-
-func screenshot(out string, themes theme.Set, dark bool, state string, locale language.Tag) error {
-	b := theme.BrightnessLight
-	if dark {
-		b = theme.BrightnessDark
-	}
-	w, ht := windowSize(state)
-	h, err := shot.Open(gallery{locale: locale}, shot.Options{Width: w, Height: ht, Theme: themes.For(b)})
-	if err != nil {
-		return err
-	}
-	defer h.Close()
-	if err := h.Settle(); err != nil {
-		return err
-	}
-	if err := bringTo(shotDriver{h}, state); err != nil {
-		return err
-	}
-	return h.Screenshot(out)
-}
-
-// windowSize is the size of the window of -png for state. The sidebar of
-// eighteen pages needs 720 high; the panes of the desktop, dock, grid and
-// editor pages need a wider window.
-func windowSize(state string) (w, h float32) {
-	if strings.HasPrefix(state, "desktop") || strings.HasPrefix(state, "dock") || strings.HasPrefix(state, "editors") || strings.HasPrefix(state, "lines") || state == "grid" {
-		return 1180, 720
-	}
-	return 860, 720
-}
-
-// driver is the window that bringTo drives: the shot.Harness of -png, or a
-// gowakutest.Tester in the tests.
-type driver interface {
-	tree() *core.Tree
-	// settle draws frames until nothing moves any more.
-	settle() error
-	// frames draws at least one frame and at most n, until nothing moves,
-	// for a page that keeps animating.
-	frames(n int) error
-}
-
-// shotDriver drives the window of -png.
-type shotDriver struct{ h *shot.Harness }
-
-func (d shotDriver) tree() *core.Tree   { return d.h.Tree }
-func (d shotDriver) settle() error      { return d.h.Settle() }
-func (d shotDriver) frames(n int) error { return settleWithin(d.h, n) }
-
-// stateNames are the states of -state that are not an extra page.
-var stateNames = []string{
-	"hover", "focus", "dialog", "fields", "parts", "display", "forms", "date", "submit",
-	"desktop", "desktop-memo", "others", "navigation", "navigation-detail",
-}
-
-// bringTo drives the window to state with the events a user would cause. It
-// finds the controls through the accessibility tree, by role and label, rather
-// than counting presses of Tab, so that rows added to the sidebar or a page
-// leave the states alone: a page opens from its sidebar row, which takes the
-// keyboard and Enter, and a control takes the keyboard as from Tab, focus
-// ring included.
-func bringTo(d driver, state string) error {
-	tree := d.tree()
-	key := func(k input.KeyCode, m input.Modifiers) { tree.DispatchKey(core.KeyEvent{Key: k, Modifiers: m}) }
-	click := func(at geom.Offset) {
-		for _, kind := range []core.PointerKind{core.PointerMove, core.PointerDown, core.PointerUp} {
-			tree.DispatchPointer(core.PointerEvent{Kind: kind, Pos: at})
-		}
-	}
-	// find returns the node of role and label, after a frame so that the
-	// tree is up to date.
-	find := func(role semantics.Role, label string) (*semantics.Node, error) {
-		if err := d.frames(1); err != nil {
-			return nil, err
-		}
-		root, _ := tree.SemanticsTree()
-		if n := findNode(root, role, label); n != nil {
-			return n, nil
-		}
-		return nil, fmt.Errorf("gallery: state %q: no %v %q on the page", state, role, label)
-	}
-	focus := func(role semantics.Role, label string) error {
-		n, err := find(role, label)
-		if err != nil {
-			return err
-		}
-		if !tree.PerformSemanticsAction(n.ID, semantics.ActionFocus, core.SemanticsArg{}) {
-			return fmt.Errorf("gallery: state %q: %v %q takes no focus", state, role, label)
-		}
-		return nil
-	}
-	tap := func(role semantics.Role, label string) error {
-		n, err := find(role, label)
-		if err != nil {
-			return err
-		}
-		click(n.Rect.Center())
-		return nil
-	}
-	open := func(page string) error {
-		if err := focus(semantics.RoleListItem, page); err != nil {
-			return err
-		}
-		key(input.KeyEnter, 0)
-		return d.settle()
-	}
-	for _, p := range extraPages() {
-		end := state == p.state+"-end"
-		// dock-flyout is the dock page with its hidden panel slid out.
-		flyout := p.state == "dock" && state == "dock-flyout"
-		if p.state != state && !end && !flyout {
-			continue
-		}
-		if err := focus(semantics.RoleListItem, p.label); err != nil {
-			return err
-		}
-		key(input.KeyEnter, 0)
-		// The skeletons of the visual page shimmer for as long as they
-		// show, so the page never settles; two seconds bring the rest to
-		// rest.
-		if err := d.frames(120); err != nil {
-			return err
-		}
-		if flyout {
-			if err := tap(semantics.RoleTab, "アウトライン"); err != nil {
-				return err
-			}
-			if err := d.frames(120); err != nil {
-				return err
-			}
-		}
-		if p.state == "editors" && !end {
-			// The left editor scrolls down and sideways; the right one
-			// follows it down.
-			n, err := find(semantics.RoleTextField, "左（折り返しなし）")
-			if err != nil {
-				return err
-			}
-			at := n.Rect.Center()
-			tree.DispatchPointer(core.PointerEvent{Kind: core.PointerMove, Pos: at})
-			tree.DispatchPointer(core.PointerEvent{Kind: core.PointerScroll, Pos: at, Scroll: geom.Offset{Y: -4.5}})
-			tree.DispatchPointer(core.PointerEvent{Kind: core.PointerScroll, Pos: at, Scroll: geom.Offset{X: 0.9}})
-			if err := d.frames(120); err != nil {
-				return err
-			}
-		}
-		if p.state == "lines" && !end {
-			// The quick open matches a query, and a right click on a row of
-			// the tree selects it and opens its menu.
-			if err := focus(semantics.RoleTextField, "クイックオープン"); err != nil {
-				return err
-			}
-			tree.DispatchText("mdrn")
-			n, err := find(semantics.RoleTreeItem, "render.go")
-			if err != nil {
-				return err
-			}
-			at := geom.Offset{X: n.Rect.X + 60, Y: n.Rect.Y + n.Rect.H/2}
-			tree.DispatchPointer(core.PointerEvent{Kind: core.PointerMove, Pos: at})
-			tree.DispatchPointer(core.PointerEvent{Kind: core.PointerDown, Pos: at, Button: input.ButtonSecondary})
-			if err := d.frames(2); err != nil {
-				return err
-			}
-			tree.DispatchPointer(core.PointerEvent{Kind: core.PointerUp, Pos: at, Button: input.ButtonSecondary})
-		}
-		if p.state == "obscure" {
-			// The password shows its bullets.
-			if err := focus(semantics.RoleTextField, "ユーザー名"); err != nil {
-				return err
-			}
-			tree.DispatchText("taro")
-			if err := focus(semantics.RoleTextField, "パスワード"); err != nil {
-				return err
-			}
-			tree.DispatchText("hunter2")
-		}
-		if end {
-			// The wheel at the right edge, clear of the widgets that
-			// scroll themselves, takes the page to its end.
-			at := geom.Offset{X: 840, Y: 700}
-			tree.DispatchPointer(core.PointerEvent{Kind: core.PointerMove, Pos: at})
-			for range 20 {
-				tree.DispatchPointer(core.PointerEvent{Kind: core.PointerScroll, Pos: at, Scroll: geom.Offset{Y: -3}})
-				if err := d.frames(2); err != nil {
-					return err
-				}
-			}
-		}
-		return d.frames(120)
-	}
-	var err error
-	switch state {
-	case "":
-		return nil
-	case "hover":
-		var n *semantics.Node
-		if n, err = find(semantics.RoleButton, "下書き"); err == nil {
-			tree.DispatchPointer(core.PointerEvent{Kind: core.PointerMove, Pos: n.Rect.Center()})
-		}
-	case "focus":
-		err = focus(semantics.RoleButton, "保存")
-	case "fields":
-		if err = focus(semantics.RoleTextField, "名前"); err == nil {
-			key(input.KeyEnd, 0)
-			tree.DispatchText("さん")
-		}
-	case "dialog":
-		if err = focus(semantics.RoleButton, "保存"); err == nil {
-			key(input.KeyEnter, 0)
-		}
-	case "parts":
-		err = open("部品")
-	case "display":
-		err = open("表示")
-	case "forms":
-		err = open("フォーム")
-	case "desktop":
-		err = open("デスクトップ")
-	case "others":
-		err = open("そのほか")
-	case "navigation":
-		err = open("ナビゲーション")
-	case "navigation-detail":
-		if err = open("ナビゲーション"); err == nil {
-			err = tap(semantics.RoleButton, "読みたい本")
-		}
-	case "desktop-memo":
-		if err = open("デスクトップ"); err != nil {
-			break
-		}
-		// Open the notes, then look for TODO in them.
-		if err = tap(semantics.RoleTab, "会議のメモ.txt"); err != nil {
-			break
-		}
-		if err = d.settle(); err != nil {
-			break
-		}
-		if err = tap(semantics.RoleTextField, "会議のメモ"); err != nil {
-			break
-		}
-		key(input.KeyF, input.ModControl)
-		tree.DispatchText("TODO")
-	case "date":
-		if err = open("フォーム"); err == nil {
-			err = tap(semantics.RoleComboBox, "日付を選択")
-		}
-	case "submit":
-		if err = open("フォーム"); err != nil {
-			break
-		}
-		// Leave the nickname empty and the postal code short: each shows its
-		// error once the keyboard moves on, here to the agreement, which
-		// takes the tick.
-		if err = tap(semantics.RoleTextField, "ニックネーム"); err != nil {
-			break
-		}
-		if err = tap(semantics.RoleTextField, "郵便番号"); err != nil {
-			break
-		}
-		tree.DispatchText("123")
-		err = tap(semantics.RoleCheckbox, "規約に同意する")
-	default:
-		return fmt.Errorf("unknown state %q", state)
-	}
-	if err != nil {
-		return err
-	}
-	return d.settle()
-}
-
-// findNode returns the first node below n, n included, of role and label, or
-// nil.
-func findNode(n *semantics.Node, role semantics.Role, label string) *semantics.Node {
-	var found *semantics.Node
-	n.Walk(func(m *semantics.Node) bool {
-		if m.Role == role && m.Label == label {
-			found = m
-		}
-		return found == nil
-	})
-	return found
-}
-
-// settleWithin is Settle for at most the given number of frames, for a page
-// that keeps animating.
-func settleWithin(h *shot.Harness, frames int) error {
-	for range frames {
-		if _, err := h.Frame(); err != nil {
-			return err
-		}
-		h.Pump()
-		if !h.Tree.Ticking() {
-			return nil
-		}
-	}
-	return nil
 }

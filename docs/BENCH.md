@@ -217,7 +217,7 @@ The effect points the same way as on WSL (284% → 102%).
 | Goal | Result |
 |---|---|
 | CPU does not rise when resizing at 4K | **Not confirmed.** 3840×2160 was not measured (on this PC the window tops out at 1924×1170). At that size it uses 11.2% |
-| 120fps with 10,000 rows | Capped because the display is 60Hz. `examples/listview -bench` without vsync reaches 1800fps (Iris Xe, 800×900) |
+| 120fps with 10,000 rows | Capped because the display is 60Hz. `internal/cmd/framebench` without vsync reaches 1800fps (Iris Xe, 800×900) |
 | 0% at idle | Achieved (Windows, macOS, WSL). Resize was not measured on macOS, so the 4K item has Windows values only |
 
 ## What we could not align

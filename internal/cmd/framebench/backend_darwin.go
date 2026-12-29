@@ -1,20 +1,22 @@
-package shot
+//go:build darwin && arm64
+
+package main
 
 import (
 	"time"
 
-	"github.com/bankai-tensei/gowaku/gpu/vulkan"
-	"github.com/bankai-tensei/gowaku/internal/linuxwin"
+	"github.com/bankai-tensei/gowaku/gpu/metal"
 	"github.com/bankai-tensei/gowaku/platform"
+	"github.com/bankai-tensei/gowaku/platform/cocoa"
 )
 
-// open starts the platform and GPU of Linux, which is always Vulkan.
+// open starts the platform and GPU of macOS: AppKit and Metal.
 func open(opts *Options) (platform.Platform, device, error) {
-	p, err := linuxwin.Open()
+	p, err := cocoa.New()
 	if err != nil {
 		return nil, nil, err
 	}
-	d, err := vulkan.New(vulkan.Options{Power: opts.Power, PresentImmediately: opts.Immediate})
+	d, err := metal.New(metal.Options{PresentImmediately: opts.Immediate})
 	if err != nil {
 		p.Destroy()
 		return nil, nil, err

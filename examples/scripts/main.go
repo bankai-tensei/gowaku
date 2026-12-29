@@ -1,18 +1,13 @@
 // Command scripts shows what gowaku sets beyond Japanese: color emoji,
 // right-to-left text mixed with left-to-right, variable fonts and English
 // hyphenation.
-//
-//	scripts                  opens the window
-//	scripts -png out.png     draws one frame to a file and exits
 package main
 
 import (
-	"flag"
 	"log"
 
 	"github.com/bankai-tensei/gowaku"
 	"github.com/bankai-tensei/gowaku/geom"
-	"github.com/bankai-tensei/gowaku/internal/shot"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/text"
@@ -79,25 +74,8 @@ func variable() []gowaku.Widget {
 	return rows
 }
 
-func screenshot(path string) error {
-	h, err := shot.Open(page{}, shot.Options{Width: windowWidth, Height: windowHeight, Theme: shot.DefaultTheme()})
-	if err != nil {
-		return err
-	}
-	defer h.Close()
-	return h.Screenshot(path)
-}
-
 func main() {
-	pngPath := flag.String("png", "", "write one frame to this file and exit")
-	flag.Parse()
-	var err error
-	if *pngPath != "" {
-		err = screenshot(*pngPath)
-	} else {
-		err = gowaku.Run(gowaku.App{Title: "gowaku: scripts", Width: windowWidth, Height: windowHeight, Home: page{}})
-	}
-	if err != nil {
+	if err := gowaku.Run(gowaku.App{Title: "gowaku: scripts", Width: windowWidth, Height: windowHeight, Home: page{}}); err != nil {
 		log.Fatal(err)
 	}
 }
