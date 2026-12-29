@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ebitengine/purego"
+
 	"github.com/bankai-tensei/gowaku/platform"
 	"github.com/bankai-tensei/gowaku/platform/internal/keysym"
 )
@@ -233,4 +235,46 @@ func TestClose_IsIdempotentAndEventsStopMattering(t *testing.T) {
 	w.Close()
 	w.Close()
 	drain(p, nil)
+}
+
+// A drag of the edge of a window sends a ConfigureNotify and an Expose for each
+// step. The application must not draw the sizes that the window has left.
+func TestResize_BurstGivesTheLastSizeOnly(t *testing.T) {
+	p := newTestPlatform(t)
+	w, err := p.CreateWindow(platform.WindowOptions{Width: 300, Height: 200})
+	if err != nil {
+		t.Fatal(err)
+	}
+	drain(p, nil)
+	libs, err := openLibraries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	resizeWindow, err := purego.Dlsym(libs.x11, "XResizeWindow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const steps = 100
+	xid := w.(*Window).xid
+	for i := 1; i <= steps; i++ {
+		call(resizeWindow, uintptr(p.display), uintptr(xid), uintptr(400+i), uintptr(300+i))
+	}
+	call(p.x.XFlush, uintptr(p.display))
+	// The server answers while the application draws its last frame.
+	time.Sleep(200 * time.Millisecond)
+	resizes, width := 0, 0
+	drain(p, func(ev *platform.Event) bool {
+		if ev.Kind == platform.EventResize && ev.Window == w.ID() {
+			resizes, width = resizes+1, ev.PhysicalWidth
+		}
+		return false
+	})
+	t.Logf("%d resizes for %d steps", resizes, steps)
+	if width != 400+steps {
+		t.Errorf("the last resize is %d wide, want %d", width, 400+steps)
+	}
+	// A window manager may answer the last few on its own time.
+	if resizes > steps/10 {
+		t.Errorf("got %d resizes for %d steps, want the stale ones dropped", resizes, steps)
+	}
 }
