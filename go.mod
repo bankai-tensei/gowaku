@@ -1,6 +1,6 @@
 module github.com/bankai-tensei/gowaku
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/ebitengine/purego v0.11.3

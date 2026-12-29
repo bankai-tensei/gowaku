@@ -1,6 +1,6 @@
 module github.com/bankai-tensei/gowaku/website
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/alecthomas/chroma/v2 v2.27.0
