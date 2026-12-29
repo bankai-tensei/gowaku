@@ -4,6 +4,8 @@ All notable changes to gowaku are recorded here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
 ### Added
 
 - `collection.TableColumn.Sizing`, which says where a column of a `Table` takes its width from: `ColumnFixed`, the zero value, is `Width` as before; `ColumnAuto` is as wide as the widest of the header and the cells that have been in view; `ColumnFill` shares the width that the other columns leave. A width that the user drags, or that `SetColumnWidth` sets, takes its place.
@@ -98,7 +100,8 @@ The first public release.
 - Desktop: multiple windows, modal windows, menus, custom title bars, tray icons, notifications, clipboard, file dialogs, drag and drop.
 - `gowakutest` for tests without a window, `gowakupreview` and `cmd/gowaku-preview` for live previews.
 
-[Unreleased]: https://github.com/bankai-tensei/gowaku/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/bankai-tensei/gowaku/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/bankai-tensei/gowaku/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/bankai-tensei/gowaku/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/bankai-tensei/gowaku/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/bankai-tensei/gowaku/compare/v0.1.2...v0.2.0
