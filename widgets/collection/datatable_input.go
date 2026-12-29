@@ -270,7 +270,7 @@ func (c *tableCore) dragTo(x float32) {
 			return
 		}
 		c.ctrl.setWidth(col.model, w)
-		col.width = w
+		col.width, col.sizing = w, ColumnFixed
 		c.placeColumns()
 		c.relayout()
 	case tableDragHeader:

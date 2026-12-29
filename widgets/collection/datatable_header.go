@@ -89,8 +89,7 @@ func (r *renderTable) paintHeadContent(cv *paint.Canvas, box geom.Rect, j int, i
 		cv.Translate(btn.X+(tableFilterButton-tableFilterGlyph)/2, btn.Y+(tableFilterButton-tableFilterGlyph)/2)
 		cv.DrawPath(r.funnel, paint.Paint{Color: glyph})
 		cv.Restore()
-		// The title may run up to the button, short of the padding.
-		end += tablePadding - theme.Space4
+		end = box.W - tableFilterRoom
 	}
 	var arrow *paint.Path
 	switch {
@@ -102,7 +101,7 @@ func (r *renderTable) paintHeadContent(cv *paint.Canvas, box geom.Rect, j int, i
 	}
 	room := end
 	if arrow != nil {
-		room -= sortChevronWidth + tableSortGap
+		room -= tableSortRoom
 	}
 	if h.title != "" && room > 2*tablePadding {
 		r.paintText(cv, h.title, styleHead, geom.Rect{X: box.X, Y: box.Y, W: room, H: box.H}, h.trailing, ink)
@@ -110,7 +109,8 @@ func (r *renderTable) paintHeadContent(cv *paint.Canvas, box geom.Rect, j int, i
 	if arrow != nil {
 		tw := float32(0)
 		if h.title != "" {
-			tw = min(r.layoutOf(h.title, styleHead).Size().W, max(room-2*tablePadding, 0))
+			titleRoom := max(room-2*tablePadding, 0)
+			tw = min(r.fit(h.title, styleHead, titleRoom).Size().W, titleRoom)
 		}
 		ax := box.X + tablePadding + tw + tableSortGap
 		if h.trailing {

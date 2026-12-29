@@ -52,6 +52,15 @@ type TableController struct {
 	view tableListener
 	// keys follow the selected rows, for a table with keys.
 	keys rowKeys
+	// edit is the cell that EditCell asks the next layout of the table to edit.
+	edit cellRequest
+}
+
+// cellRequest asks for the editor of a cell, a row and a column of
+// Table.Columns, while open.
+type cellRequest struct {
+	row, column int
+	open        bool
 }
 
 // tableListener is what a controller tells about its changes.
@@ -176,6 +185,31 @@ func (c *TableController) SetFocusedCell(row, column int) {
 	c.changed()
 }
 
+// EditCell opens the editor of a cell and gives it the keyboard, as F2 on the
+// cell does: the table scrolls the cell into view, and the focus moves to it.
+// Row is an index into the rows the table builds with next, so that a button
+// can add a row and edit it at once:
+//
+//	rows = append(rows, item{})
+//	table.EditCell(len(rows)-1, 0)
+//	s.SetState(func() {})
+//
+// Column is an index into Table.Columns. EditCell does nothing where F2 would
+// not edit: in a column that is not Editable, in a table without OnCommit, or
+// past the last row. The selection stays; Select chooses the row as well.
+//
+// An editor that is open is committed first, as by a click on another cell, and
+// stays open if OnCommit refuses the edit, in which case EditCell does nothing.
+// Of several calls before the next frame the last one counts. A GridView has no
+// cells to edit, and ignores it.
+func (c *TableController) EditCell(row, column int) {
+	if t, ok := c.view.(*tableCore); ok && !t.commitEdit(false) {
+		return
+	}
+	c.edit = cellRequest{row: row, column: column, open: true}
+	c.changed()
+}
+
 // ColumnWidth returns the width the user gave a column of Table.Columns
 // by dragging its edge, or zero if they did not.
 func (c *TableController) ColumnWidth(column int) float32 {
@@ -185,8 +219,8 @@ func (c *TableController) ColumnWidth(column int) float32 {
 	return c.widths[column]
 }
 
-// SetColumnWidth sets the width of a column of Table.Columns. Zero goes
-// back to TableColumn.Width.
+// SetColumnWidth sets the width of a column of Table.Columns, whatever its
+// Sizing. Zero goes back to TableColumn.Width, or to what Sizing makes it.
 func (c *TableController) SetColumnWidth(column int, width float32) {
 	c.setWidth(column, width)
 	c.changed()

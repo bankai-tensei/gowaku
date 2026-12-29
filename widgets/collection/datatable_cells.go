@@ -179,7 +179,7 @@ func (r *renderTable) paintCell(cv *paint.Canvas, col *tableCol, i int, box geom
 		if s == "" {
 			return
 		}
-		l := r.layoutOf(s, styleBadge)
+		l := r.fit(s, styleBadge, room-2*tableBadgePad)
 		w := min(l.Size().W+2*tableBadgePad, room)
 		x := left
 		if col.trailing {
@@ -192,7 +192,7 @@ func (r *renderTable) paintCell(cv *paint.Canvas, col *tableCol, i int, box geom
 		var l *text.Layout
 		w := float32(tableDot)
 		if s != "" {
-			l = r.layoutOf(s, styleCell)
+			l = r.fit(s, styleCell, room-tableDot-tableKindGap)
 			w += tableKindGap + l.Size().W
 		}
 		x := left
@@ -212,8 +212,9 @@ func (r *renderTable) paintCell(cv *paint.Canvas, col *tableCol, i int, box geom
 		track := geom.Rect{X: left, Y: box.Y + geom.Floor32((box.H-tableBarHeight)/2), W: bar, H: tableBarHeight}
 		r.paintBar(cv, track, clampShare(d.value), colors.fill)
 		if s != "" {
-			l := r.layoutOf(s, styleCell)
-			x := max(right-l.Size().W, left+bar+tableKindGap)
+			start := left + bar + tableKindGap
+			l := r.fit(s, styleCell, room-bar-tableKindGap)
+			x := max(right-l.Size().W, start)
 			r.paintLayout(cv, l, x, box, right, c.th.Color.Ink2)
 		}
 	case CellCheck:
@@ -222,7 +223,7 @@ func (r *renderTable) paintCell(cv *paint.Canvas, col *tableCol, i int, box geom
 		if s == "" {
 			return
 		}
-		l := r.layoutOf(s, styleCell)
+		l := r.fit(s, styleCell, room-kit.CheckboxBox-tableKindGap)
 		if col.trailing {
 			end := x - tableKindGap
 			r.paintLayout(cv, l, max(end-l.Size().W, left), box, end, c.th.Color.Ink)
@@ -232,15 +233,16 @@ func (r *renderTable) paintCell(cv *paint.Canvas, col *tableCol, i int, box geom
 	}
 }
 
-// paintLayout draws l from x, in the middle of the height of box, cut at
-// right when it is too long.
+// paintLayout draws l from x, in the middle of the height of box. It cuts at
+// right what fit left too long: text of several lines.
 func (r *renderTable) paintLayout(cv *paint.Canvas, l *text.Layout, x float32, box geom.Rect, right float32, color geom.Color) {
 	if right <= x {
 		return
 	}
 	ts := l.Size()
 	at := geom.Offset{X: x, Y: box.Y + geom.Floor32((box.H-ts.H)/2+0.5)}
-	long := x+ts.W > right
+	// The slop is for the rounding of places far from zero.
+	long := x+ts.W > right+1.0/64
 	if long {
 		cv.Save()
 		cv.ClipRect(geom.Rect{X: x, Y: box.Y, W: right - x, H: box.H})

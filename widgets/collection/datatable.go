@@ -114,8 +114,13 @@ const (
 // TableColumn is a column of a Table over rows of type T.
 type TableColumn[T any] struct {
 	Title string
-	// Width is the width the column starts with; zero selects 120. MinWidth
-	// is as narrow as dragging its edge makes it; zero selects 40.
+	// Sizing says whether the column is as wide as Width, as its content, or
+	// as the room that the other columns leave. A width from the user, who
+	// drags its edge, or from TableController.SetColumnWidth takes its place.
+	Sizing ColumnSizing
+	// Width is the width a ColumnFixed column starts with; zero selects 120.
+	// MinWidth is as narrow as any Sizing and dragging its edge make the
+	// column; zero selects 40.
 	Width, MinWidth float32
 	// Text returns what the cell of row shows. Nil leaves the cells empty.
 	// The table calls it for the rows in view on every paint, so it must be
@@ -196,9 +201,12 @@ type TableColumn[T any] struct {
 // come through RowCount and Row without a slice of them. It scrolls both
 // ways, the header stays at the top, and the first Frozen columns stay at the
 // left. The header is 32 high, and every row RowHeight, 32 unless set. The
-// text of a cell starts 12 inside its edge.
+// text of a cell starts 12 inside its edge, and ends with an ellipsis where the
+// column is too narrow for it; a screen reader reads all of it.
 //
-// The user resizes a column by dragging the edge of its header, and moves it
+// A column is as wide as TableColumn.Width, or as its Sizing makes it: as its
+// content, or as the room that the others leave. The user resizes a column by
+// dragging the edge of its header, and moves it
 // by dragging the header. A click on the header of a Sortable column asks
 // OnSort for the next order, ascending, descending and none in turn; the table
 // shows the arrow of Sort and leaves the sorting to the caller, who passes the
@@ -218,6 +226,7 @@ type TableColumn[T any] struct {
 // clears the row. Up from the first row reaches the header, where Enter sorts
 // and Alt+Down opens the filter. Enter or F2 edits an Editable cell, Enter
 // commits, Escape cancels, and Tab commits and edits the next editable cell.
+// TableController.EditCell opens the editor from code, as for a row just added.
 // Enter on a cell that is not editable calls OnActivate, as does a double
 // click.
 //
@@ -411,7 +420,7 @@ func (s *dataTableState[T]) Build(ctx core.BuildContext) core.Widget {
 			least = tableColumnMin
 		}
 		s.models = append(s.models, tableCol{
-			model: i, title: col.Title, width: width, min: least,
+			model: i, title: col.Title, sizing: col.Sizing, start: width, width: width, min: least,
 			trailing: col.Trailing, sortable: col.Sortable && w.OnSort != nil,
 			editable: col.Editable && w.OnCommit != nil && col.Kind != CellCheck && col.Kind != CellWidget, editor: col.Editor,
 			kind: col.Kind, hasText: col.Text != nil, onCheck: col.OnCheck,
