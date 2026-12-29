@@ -14,8 +14,8 @@ import (
 	"github.com/bankai-tensei/gowaku/text/aozora"
 )
 
-// The notebook of the screenshots and the tests lives in memory, so that
-// both are the same on every machine. memFS, memStore and memLibrary stand for
+// The notebook of -demo and the tests lives in memory, so that it is the same on
+// every machine. memFS, memStore and memLibrary stand for
 // the files, *store.Store and store.Library.
 
 // memFile is a file of a memFS.
@@ -228,4 +228,13 @@ func newDemo(now time.Time) (*memFS, *memStore) {
 	st := newMemStore()
 	st.settings.Library = demoDir()
 	return fs, st
+}
+
+// demoNow is the time of the sample notebook, so that dates do not move.
+func demoNow() time.Time { return time.Date(2026, 11, 9, 15, 30, 0, 0, time.Local) }
+
+// newDemoApp makes the application of -demo, over the sample notebook in memory.
+func newDemoApp() *app {
+	fs, st := newDemo(demoNow())
+	return newApp(st, fs.disk(), gowakuShell{}, func(dir string) notebook { return memLibrary{fs: fs, dir: dir} })
 }
