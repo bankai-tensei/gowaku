@@ -7,10 +7,9 @@
 //	notes -config DIR          keeps the settings and the session in DIR, as tests do
 //	notes -demo                runs on a sample notebook in memory, saving nothing
 //	notes -quit-after 5s       quits on its own
-//	notes -shot out.png -scene palette [-dark]
-//	                           draws a scene of the sample notebook and exits;
-//	                           the scenes are notebook, search, editor, vertical,
-//	                           find, palette, settings and prompt
+//
+// It uses only the public packages of gowaku, so a copy of this folder builds in
+// a module of its own.
 package main
 
 import (
@@ -23,40 +22,25 @@ import (
 
 	"github.com/bankai-tensei/gowaku"
 	"github.com/bankai-tensei/gowaku/examples/notes/store"
-	"github.com/bankai-tensei/gowaku/internal/shot"
-	"github.com/bankai-tensei/gowaku/theme"
 )
 
 func main() {
 	config := flag.String("config", "", "the folder of the settings and the session; empty uses the usual one")
 	demo := flag.Bool("demo", false, "run on a sample notebook in memory")
-	shotPath := flag.String("shot", "", "draw -scene to this PNG file and exit")
-	scene := flag.String("scene", "editor", "the scene of -shot")
-	dark := flag.Bool("dark", false, "the dark theme (-shot only; windows follow the OS)")
-	vk := flag.Bool("vulkan", false, "draw -shot with Vulkan instead of D3D11 (Windows)")
 	quitAfter := flag.Duration("quit-after", 0, "quit after this long; 0 waits for the windows to close")
 	flag.Parse()
 	if *quitAfter > 0 {
 		time.AfterFunc(*quitAfter, gowaku.Quit)
 	}
 
-	var err error
-	switch {
-	case *shotPath != "":
-		err = screenshot(*shotPath, *scene, *dark, *vk)
-	case *demo:
-		a, _, _ := newDemoApp()
-		a.shell = gowakuShell{}
-		a.now = time.Now
-		err = run(a)
-	default:
-		var a *app
-		a, err = openApp(*config)
-		if err == nil {
-			err = run(a)
+	a := newDemoApp()
+	if !*demo {
+		var err error
+		if a, err = openApp(*config); err != nil {
+			log.Fatal(err)
 		}
 	}
-	if err != nil {
+	if err := run(a); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -96,38 +80,4 @@ func run(a *app) error {
 		Home:    windowView{model: first},
 		OnClose: func() { a.windowClosed(first) },
 	})
-}
-
-// screenshot draws a scene of the sample notebook to path.
-func screenshot(path, scene string, dark, vulkan bool) error {
-	brightness := theme.BrightnessLight
-	if dark {
-		brightness = theme.BrightnessDark
-	}
-	a, sh, _ := newDemoApp()
-	w := a.restore()
-	h, err := shot.Open(windowView{model: w}, shot.Options{
-		Width: windowWidth, Height: windowHeight, Theme: theme.Set{}.For(brightness), Vulkan: vulkan,
-	})
-	if err != nil {
-		return err
-	}
-	defer h.Close()
-	var frameErr error
-	settle := func() {
-		for start := time.Now(); time.Since(start) < 700*time.Millisecond; {
-			sh.flush()
-			if _, err := h.Frame(); err != nil && frameErr == nil {
-				frameErr = err
-			}
-			h.Pump()
-		}
-	}
-	if err := (stage{app: a, win: w, settle: settle}).play(scene); err != nil {
-		return err
-	}
-	if frameErr != nil {
-		return frameErr
-	}
-	return h.Screenshot(path)
 }

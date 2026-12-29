@@ -3,24 +3,12 @@ package main
 import (
 	"fmt"
 	"path/filepath"
-	"time"
 )
 
-// scenes are the states of a window that -shot draws and the tests check.
+// scenes are the states of a window that TestScenes_Play checks, and draws to
+// the folder NOTES_SHOTS.
 func scenes() []string {
 	return []string{"notebook", "search", "editor", "vertical", "find", "palette", "settings", "prompt"}
-}
-
-// demoNow is the time of the sample notebook, so that dates do not move.
-func demoNow() time.Time { return time.Date(2026, 11, 9, 15, 30, 0, 0, time.Local) }
-
-// newDemoApp makes an application over the sample notebook in memory.
-func newDemoApp() (*app, *localShell, *memFS) {
-	fs, st := newDemo(demoNow())
-	sh := &localShell{}
-	a := newApp(st, fs.disk(), sh, func(dir string) notebook { return memLibrary{fs: fs, dir: dir} })
-	a.now = demoNow
-	return a, sh, fs
 }
 
 // stage drives a window to a scene. settle runs what is posted and draws
