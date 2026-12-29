@@ -240,6 +240,13 @@ linters:
               desc: "x/sys is allowed only in platform/* and gpu/* implementations (CODING_STYLE §8)"
             - pkg: github.com/ebitengine/purego
               desc: "purego is allowed only in platform/* and gpu/* implementations (CODING_STYLE §8)"
+        # Issue 13
+        examples-use-only-public-packages:
+          files:
+            - "**/examples/**"
+          deny:
+            - pkg: github.com/bankai-tensei/gowaku/internal
+              desc: "a copy of an example must build in a module of its own"
         # §6, §9: log / context / reflect の制限
         forbidden-stdlib:
           files:

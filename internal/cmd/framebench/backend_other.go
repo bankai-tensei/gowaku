@@ -1,6 +1,6 @@
 //go:build !windows && !linux && !(darwin && arm64)
 
-package shot
+package main
 
 import (
 	"errors"
@@ -11,7 +11,7 @@ import (
 
 // open reports that this system has no backend.
 func open(*Options) (platform.Platform, device, error) {
-	return nil, nil, errors.New("shot: this platform is not supported yet")
+	return nil, nil, errors.New("framebench: this platform is not supported yet")
 }
 
 // origin is where clock counts from.

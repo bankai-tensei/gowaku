@@ -6,7 +6,7 @@ import (
 )
 
 // scenes are the states of a window that TestScenes_Play checks, and draws to
-// the folder NOTES_SHOTS.
+// the folder EXAMPLE_SHOTS.
 func scenes() []string {
 	return []string{"notebook", "search", "editor", "vertical", "find", "palette", "settings", "prompt"}
 }

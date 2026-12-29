@@ -1,13 +1,7 @@
-// Package shot runs a widget tree outside the event loop of gowaku.Run, on a
-// real window and GPU, for samples that take screenshots or measure frames.
-package shot
+package main
 
 import (
-	"bytes"
 	"errors"
-	"image"
-	"image/png"
-	"os"
 	"time"
 
 	"github.com/bankai-tensei/gowaku/widgets/basic"
@@ -27,7 +21,6 @@ import (
 type device interface {
 	gpu.Backend
 	AdapterName() string
-	ReadPixels(gpu.Surface) (*image.NRGBA, error)
 }
 
 // Options configures Open.
@@ -36,8 +29,6 @@ type Options struct {
 	Background    geom.Color
 	// Immediate draws without waiting for vertical blank.
 	Immediate bool
-	// Multisample draws every frame multisampled, whether it needs to or not.
-	Multisample bool
 	// Theme, if set, goes around the root with an Overlay, as Run does, and
 	// gives the Background.
 	Theme *theme.Theme
@@ -47,7 +38,8 @@ type Options struct {
 	Power  gpu.PowerPreference
 }
 
-// Harness is a window with its tree.
+// Harness is a window with its tree, which runs outside the event loop of
+// gowaku.Run, on a real window and GPU.
 type Harness struct {
 	// Tree is the tree of the root widget.
 	Tree *core.Tree
@@ -67,10 +59,6 @@ type Harness struct {
 	size      geom.Size
 	start     time.Time
 }
-
-// DefaultTheme returns the light half of the default theme: screenshots should
-// not depend on the mode of the OS they were taken on.
-func DefaultTheme() *theme.Theme { return theme.Set{}.For(theme.BrightnessLight) }
 
 // Open creates the window and tree of root.
 func Open(root core.Widget, opts Options) (*Harness, error) {
@@ -138,7 +126,7 @@ type timing interface {
 func (h *Harness) EnableGPUTiming() error {
 	t, ok := h.device.(timing)
 	if !ok {
-		return errors.New("shot: the backend cannot time frames")
+		return errors.New("framebench: the backend cannot time frames")
 	}
 	return t.EnableGPUTiming()
 }
@@ -198,25 +186,12 @@ func (h *Harness) background() geom.Color {
 	return h.opts.Background
 }
 
-// Settle draws frames until nothing moves any more, sleeping tickers aside.
-func (h *Harness) Settle() error {
-	for {
-		if _, err := h.Frame(); err != nil {
-			return err
-		}
-		h.Pump()
-		if !h.Tree.Ticking() {
-			return nil
-		}
-	}
-}
-
 // Frame draws and presents one frame. It returns the instances drawn.
 func (h *Harness) Frame() (instances int, err error) {
 	if err := h.encode(); err != nil {
 		return 0, err
 	}
-	h.surface.SetMultisample(h.batch.Multisampled() || h.opts.Multisample)
+	h.surface.SetMultisample(h.batch.Multisampled())
 	if err := h.device.BeginFrame(h.surface, h.background()); err != nil {
 		return 0, err
 	}
@@ -253,7 +228,7 @@ func (h *Harness) TimedFrame() (FrameTimes, error) {
 		return ft, err
 	}
 	encoded := clock()
-	h.surface.SetMultisample(h.batch.Multisampled() || h.opts.Multisample)
+	h.surface.SetMultisample(h.batch.Multisampled())
 	if err := h.device.BeginFrame(h.surface, h.background()); err != nil {
 		return ft, err
 	}
@@ -265,30 +240,4 @@ func (h *Harness) TimedFrame() (FrameTimes, error) {
 	err := h.device.EndFrame(h.surface)
 	ft.Encode, ft.Begin, ft.Draw, ft.Present = encoded-start, begun-encoded, drawn-begun, clock()-drawn
 	return ft, err
-}
-
-// Screenshot draws one frame and writes it to path as a PNG.
-func (h *Harness) Screenshot(path string) error {
-	if err := h.encode(); err != nil {
-		return err
-	}
-	h.surface.SetMultisample(h.batch.Multisampled() || h.opts.Multisample)
-	if err := h.device.BeginFrame(h.surface, h.background()); err != nil {
-		return err
-	}
-	if err := h.device.Draw(h.surface, &h.batch); err != nil {
-		return err
-	}
-	img, err := h.device.ReadPixels(h.surface)
-	if err != nil {
-		return err
-	}
-	if err := h.device.EndFrame(h.surface); err != nil {
-		return err
-	}
-	var encoded bytes.Buffer
-	if err := png.Encode(&encoded, img); err != nil {
-		return err
-	}
-	return os.WriteFile(path, encoded.Bytes(), 0o644)
 }

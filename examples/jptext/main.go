@@ -3,7 +3,7 @@
 // the measure. Ruby and a field for trying the IME follow.
 //
 //	jptext                    opens the window
-//	jptext -png out.png       draws one frame to a file and exits
+//	jptext -corpus file       shows the lines of a file at -width and -size
 //	jptext -lines -width 420  prints where stdin breaks into lines, for
 //	                          comparing with other typesetting programs
 package main
@@ -17,7 +17,6 @@ import (
 	"strings"
 
 	"github.com/bankai-tensei/gowaku"
-	"github.com/bankai-tensei/gowaku/internal/shot"
 	"github.com/bankai-tensei/gowaku/layout"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/text"
@@ -222,47 +221,36 @@ func printLines(r io.Reader, width, size float32, st text.Style) error {
 	return err
 }
 
-// screenshot draws one frame of root to path.
-func screenshot(path string, root gowaku.Widget) error {
-	h, err := shot.Open(root, shot.Options{Width: windowWidth, Height: windowHeight, Theme: shot.DefaultTheme()})
-	if err != nil {
-		return err
-	}
-	defer h.Close()
-	return h.Screenshot(path)
-}
-
 func main() {
-	pngPath := flag.String("png", "", "write one frame to this file and exit")
 	lines := flag.Bool("lines", false, "print the line breaks of stdin and exit")
-	width := flag.Float64("width", measure, "measure for -lines")
-	size := flag.Float64("size", fontSize, "font size for -lines")
+	width := flag.Float64("width", measure, "measure for -lines and -corpus")
+	size := flag.Float64("size", fontSize, "font size for -lines and -corpus")
 	hang := flag.Bool("hanging", false, "hanging punctuation for -lines")
 	strictness := flag.Int("strictness", 0, "0 strict, 1 normal, 2 loose, for -lines")
-	corpusPath := flag.String("corpus", "", "with -png: set the lines of this file at -width and -size")
+	corpusPath := flag.String("corpus", "", "show the lines of this file at -width and -size")
 	full := flag.Bool("full-punctuation", false, "keep punctuation on full em boxes, for -lines")
 	flag.Parse()
 
-	var err error
-	switch {
-	case *lines:
+	if *lines {
 		st := text.Style{Hanging: *hang, LineBreak: jlreq.Strictness(*strictness)}
 		if *full {
 			st.Punctuation = jlreq.PunctuationFull
 		}
-		err = printLines(os.Stdin, float32(*width), float32(*size), st)
-	case *pngPath != "" && *corpusPath != "":
-		var data []byte
-		if data, err = os.ReadFile(*corpusPath); err == nil {
-			content := strings.TrimSpace(strings.ReplaceAll(string(data), "\r", ""))
-			err = screenshot(*pngPath, corpus{lines: strings.Split(content, "\n"), width: float32(*width), size: float32(*size)})
+		if err := printLines(os.Stdin, float32(*width), float32(*size), st); err != nil {
+			log.Fatal(err)
 		}
-	case *pngPath != "":
-		err = screenshot(*pngPath, page{})
-	default:
-		err = gowaku.Run(gowaku.App{Title: "gowaku: jptext", Width: windowWidth, Height: windowHeight, Home: page{}})
+		return
 	}
-	if err != nil {
+	var home gowaku.Widget = page{}
+	if *corpusPath != "" {
+		data, err := os.ReadFile(*corpusPath)
+		if err != nil {
+			log.Fatal(err)
+		}
+		content := strings.TrimSpace(strings.ReplaceAll(string(data), "\r", ""))
+		home = corpus{lines: strings.Split(content, "\n"), width: float32(*width), size: float32(*size)}
+	}
+	if err := gowaku.Run(gowaku.App{Title: "gowaku: jptext", Width: windowWidth, Height: windowHeight, Home: home}); err != nil {
 		log.Fatal(err)
 	}
 }

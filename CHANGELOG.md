@@ -13,7 +13,7 @@ All notable changes to gowaku are recorded here. The format follows [Keep a Chan
 
 - gowaku needs Go 1.27.5 or later, up from 1.27.3.
 - `collection.Table`: text too long for its cell, its header or its badge ends with an ellipsis instead of being cut in the middle of a character. Text of several lines is still cut at the edge.
-- The `notes` example uses only public packages, so that a copy of it builds in a module of its own. Its `-shot`, `-scene`, `-dark` and `-vulkan` flags are gone; its tests draw the same pictures, with `NOTES_SHOTS` set to a folder.
+- The examples use only public packages, so that a copy of one builds in a module of its own. Their flags that drew a picture to a file are gone (`-png` and what went with it, and `-shot` of `notes`); their tests draw the pictures, with `EXAMPLE_SHOTS` set to a folder. `jptext -corpus` shows the file in the window. The `-bench` of `listview` and `glass` is `internal/cmd/framebench`.
 
 ### Fixed
 

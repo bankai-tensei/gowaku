@@ -42,11 +42,7 @@ func newHarness(t *testing.T, dark bool, prepare func(fs *memFS, st *memStore)) 
 	a.now = demoNow
 	w := a.restore()
 	h := &harness{t: t, a: a, sh: sh, fs: fs, st: st, w: w}
-	opts := gowakutest.Options{Width: windowWidth, Height: windowHeight, Dark: dark}
-	if os.Getenv(shotsEnv) != "" {
-		opts.Scale = 2
-	}
-	h.tt = gowakutest.New(t, windowView{model: w}, opts)
+	h.tt = gowakutest.New(t, windowView{model: w}, gowakutest.Options{Width: windowWidth, Height: windowHeight, Scale: 2, Dark: dark})
 	h.settle()
 	return h
 }
@@ -111,13 +107,10 @@ func (h *harness) open(name string) *document {
 	return d
 }
 
-// shotsEnv names the folder that the tests draw their scenes to, as PNG files at
-// a scale of 2. Without it they draw none.
-const shotsEnv = "NOTES_SHOTS"
-
+// shot draws the window to the folder that EXAMPLE_SHOTS names, if it names one.
 func (h *harness) shot(name string) {
-	if dir := os.Getenv(shotsEnv); dir != "" {
-		h.tt.SaveScreenshot(filepath.Join(dir, name+".png"))
+	if dir := os.Getenv("EXAMPLE_SHOTS"); dir != "" {
+		h.tt.SaveScreenshot(filepath.Join(dir, "notes-"+name+".png"))
 	}
 }
 

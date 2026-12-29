@@ -4,7 +4,6 @@
 //
 //	animated                                     the two made-up GIF files
 //	animated paint/testdata/anim/movie.webp      and an animated WebP file
-//	animated -png out.png [files]                draws a frame and exits
 //
 // The switch hides the pictures with a fully transparent Opacity, which pauses
 // them; they go on where they were when they show again.
@@ -21,11 +20,9 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/bankai-tensei/gowaku"
 	"github.com/bankai-tensei/gowaku/geom"
-	"github.com/bankai-tensei/gowaku/internal/shot"
 	"github.com/bankai-tensei/gowaku/paint"
 	"github.com/bankai-tensei/gowaku/widgets/basic"
 	"github.com/bankai-tensei/gowaku/widgets/control"
@@ -155,31 +152,14 @@ func (s *pageState) Build(gowaku.BuildContext) gowaku.Widget {
 	}}}
 }
 
-func screenshot(root gowaku.Widget, path string) error {
-	h, err := shot.Open(root, shot.Options{Width: 840, Height: 300, Theme: shot.DefaultTheme()})
-	if err != nil {
-		return err
-	}
-	defer h.Close()
-	// Let the animations play for a moment after the first frame, which can
-	// take long, so that they are not on their first frames.
-	if _, err := h.Frame(); err != nil {
-		return err
-	}
-	for start := time.Now(); time.Since(start) < 1100*time.Millisecond; {
-		if _, err := h.Frame(); err != nil {
-			return err
-		}
-		h.Pump()
-	}
-	return h.Screenshot(path)
+// madeUp returns the clips that need no file.
+func madeUp() []clip {
+	return []clip{decode("spinner.gif", spinnerGIF()), decode("ball.gif", ballGIF())}
 }
 
 func main() {
-	pngPath := flag.String("png", "", "write one frame to this file and exit")
 	flag.Parse()
-	clips := make([]clip, 0, 2+flag.NArg())
-	clips = append(clips, decode("spinner.gif", spinnerGIF()), decode("ball.gif", ballGIF()))
+	clips := madeUp()
 	for _, path := range flag.Args() {
 		data, err := os.ReadFile(path)
 		if err != nil {
@@ -187,14 +167,7 @@ func main() {
 		}
 		clips = append(clips, decode(filepath.Base(path), data))
 	}
-	root := page{clips: clips}
-	var err error
-	if *pngPath != "" {
-		err = screenshot(root, *pngPath)
-	} else {
-		err = gowaku.Run(gowaku.App{Title: "gowaku: animated", Width: 840, Height: 300, Home: root})
-	}
-	if err != nil {
+	if err := gowaku.Run(gowaku.App{Title: "gowaku: animated", Width: 840, Height: 300, Home: page{clips: clips}}); err != nil {
 		log.Fatal(err)
 	}
 }
