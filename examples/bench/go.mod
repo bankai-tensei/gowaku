@@ -1,6 +1,6 @@
 module github.com/bankai-tensei/gowaku/examples/bench
 
-go 1.27.3
+go 1.27.5
 
 require (
 	cogentcore.org/core v0.5.27

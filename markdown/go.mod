@@ -1,6 +1,6 @@
 module github.com/bankai-tensei/gowaku/markdown
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/bankai-tensei/gowaku v0.3.0

@@ -6,7 +6,7 @@ This guide installs gowaku, opens a window, adds a button that counts, and runs 
 
 ## Requirements
 
-- **Go 1.27.3 or later**, as `go.mod` asks.
+- **Go 1.27.5 or later**, as `go.mod` asks.
 - **No C compiler.** gowaku does not use cgo. It calls the OS and the GPU from pure Go, so `CGO_ENABLED=0` builds work, and each OS cross-compiles for the others.
 - **One of these systems:**
 
