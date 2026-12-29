@@ -4,6 +4,21 @@ All notable changes to gowaku are recorded here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- `collection.TableColumn.Sizing`, which says where a column of a `Table` takes its width from: `ColumnFixed`, the zero value, is `Width` as before; `ColumnAuto` is as wide as the widest of the header and the cells that have been in view; `ColumnFill` shares the width that the other columns leave. A width that the user drags, or that `SetColumnWidth` sets, takes its place.
+- `collection.TableController.EditCell(row, column)`, which opens the editor of a cell as F2 does. The row may be one that the table is about to get, so that an "Add" button can append a row and let the user type into it at once.
+
+### Changed
+
+- gowaku needs Go 1.27.5 or later, up from 1.27.3.
+- `collection.Table`: text too long for its cell, its header or its badge ends with an ellipsis instead of being cut in the middle of a character. Text of several lines is still cut at the edge.
+- The `notes` example uses only public packages, so that a copy of it builds in a module of its own. Its `-shot`, `-scene`, `-dark` and `-vulkan` flags are gone; its tests draw the same pictures, with `NOTES_SHOTS` set to a folder.
+
+### Fixed
+
+- X11: a window trailed the pointer while its edge was dragged, and caught up after the drag, because every size it had passed through was drawn. A resize now takes the place of the resizes and redraws of its window that still wait, on every platform, unless input came between them.
+
 ## [0.3.0] - 2026-11-25
 
 ### Added
