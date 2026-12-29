@@ -3,7 +3,7 @@ module github.com/bankai-tensei/gowaku/markdown
 go 1.27.5
 
 require (
-	github.com/bankai-tensei/gowaku v0.3.0
+	github.com/bankai-tensei/gowaku v0.4.0
 	golang.org/x/text v0.43.0
 )
 
