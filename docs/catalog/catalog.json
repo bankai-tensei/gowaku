@@ -765,11 +765,12 @@
     "collection.CellTone",
     "collection.RowRange",
     "collection.SortOrder",
-    "collection.TableSelectMode"
+    "collection.TableSelectMode",
+    "collection.ColumnSizing"
    ],
    "category": "data",
-   "ja": "並べ替え、絞り込み、範囲選択、セルの編集、列の固定に対応した表。セルには文字のほか、バッジ、点、バー、チェックボックスを表示できる。`RowKey` を与えると、並べ替えや行の削除の後も選択が同じ行に残る。並べ替えた列の見出しは、スクリーンリーダーに昇順か降順かを伝える。ファイルの行のように別の場所にある行は、スライスにせず `RowCount` と `Row` で渡せる。",
-   "en": "A table with sorting, filters, range selection, cell editing and frozen columns. Cells show text, badges, dots, bars or check boxes. With `RowKey` the selection stays on the same rows when they are sorted or deleted. The header of the sorted column tells a screen reader its order. Rows that live elsewhere, as the lines of a file, come through `RowCount` and `Row` without a slice of them.",
+   "ja": "並べ替え、絞り込み、範囲選択、セルの編集、列の固定に対応した表。セルには文字のほか、バッジ、点、バー、チェックボックスを表示できる。列の幅は、数値で決めるほか、中身に合わせたり、残りの幅いっぱいに広げたりできる。`RowKey` を与えると、並べ替えや行の削除の後も選択が同じ行に残る。並べ替えた列の見出しは、スクリーンリーダーに昇順か降順かを伝える。ファイルの行のように別の場所にある行は、スライスにせず `RowCount` と `Row` で渡せる。",
+   "en": "A table with sorting, filters, range selection, cell editing and frozen columns. Cells show text, badges, dots, bars or check boxes. A column has a fixed width, that of its content, or a share of the rest. With `RowKey` the selection stays on the same rows when they are sorted or deleted. The header of the sorted column tells a screen reader its order. Rows that live elsewhere, as the lines of a file, come through `RowCount` and `Row` without a slice of them.",
    "code": "rows := []task{\n\t{\"Design review\", \"Aiko\", \"Done\", 1},\n\t{\"Release notes\", \"Ben\", \"In progress\", 0.6},\n\t{\"Fix the build\", \"Chiara\", \"Blocked\", 0.2},\n\t{\"Translate docs\", \"Daichi\", \"In progress\", 0.4},\n\t{\"Plan the sprint\", \"Aiko\", \"Done\", 1},\n}\ntone := func(t task) collection.CellTone {\n\tswitch t.status {\n\tcase \"Done\":\n\t\treturn collection.CellToneSuccess\n\tcase \"Blocked\":\n\t\treturn collection.CellToneDanger\n\t}\n\treturn collection.CellToneAccent\n}\nreturn basic.SizedBox{Width: 520, Height: 220, Child: collection.Table[task]{\n\tLabel: \"Tasks\", Rows: rows,\n\tSort: collection.TableSort{Column: 0, Order: collection.SortAscending}, OnSort: func(collection.TableSort) {},\n\tColumns: []collection.TableColumn[task]{\n\t\t{Title: \"Task\", Width: 160, Text: func(t task) string { return t.name }, Sortable: true},\n\t\t{Title: \"Owner\", Width: 100, Text: func(t task) string { return t.owner }, Sortable: true},\n\t\t{Title: \"Status\", Width: 120, Text: func(t task) string { return t.status }, Kind: collection.CellBadge, Tone: tone},\n\t\t{Title: \"Done\", Width: 120, Kind: collection.CellProgress, Value: func(t task) float32 { return t.done }},\n\t},\n}}",
    "picture": "collection-table",
    "width": 544,

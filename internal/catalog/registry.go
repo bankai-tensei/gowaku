@@ -312,10 +312,10 @@ func Entries() []Entry {
 			EN: "A `List` whose items move by drag or with Ctrl+Shift and an arrow. It does not own the items: `OnReorder` asks for the move. A screen reader hears the new place.",
 		},
 		{
-			Name: "collection.Table", Also: []string{"collection.TableColumn", "collection.TableController", "collection.TableSort", "collection.TableFilter", "collection.TableEdit", "collection.TableEditor", "collection.CellKind", "collection.CellTone", "collection.RowRange", "collection.SortOrder", "collection.TableSelectMode"},
+			Name: "collection.Table", Also: []string{"collection.TableColumn", "collection.TableController", "collection.TableSort", "collection.TableFilter", "collection.TableEdit", "collection.TableEditor", "collection.CellKind", "collection.CellTone", "collection.RowRange", "collection.SortOrder", "collection.TableSelectMode", "collection.ColumnSizing"},
 			Category: "data", Scene: sceneCollectionTable,
-			JA: "並べ替え、絞り込み、範囲選択、セルの編集、列の固定に対応した表。セルには文字のほか、バッジ、点、バー、チェックボックスを表示できる。`RowKey` を与えると、並べ替えや行の削除の後も選択が同じ行に残る。並べ替えた列の見出しは、スクリーンリーダーに昇順か降順かを伝える。ファイルの行のように別の場所にある行は、スライスにせず `RowCount` と `Row` で渡せる。",
-			EN: "A table with sorting, filters, range selection, cell editing and frozen columns. Cells show text, badges, dots, bars or check boxes. With `RowKey` the selection stays on the same rows when they are sorted or deleted. The header of the sorted column tells a screen reader its order. Rows that live elsewhere, as the lines of a file, come through `RowCount` and `Row` without a slice of them.",
+			JA: "並べ替え、絞り込み、範囲選択、セルの編集、列の固定に対応した表。セルには文字のほか、バッジ、点、バー、チェックボックスを表示できる。列の幅は、数値で決めるほか、中身に合わせたり、残りの幅いっぱいに広げたりできる。`RowKey` を与えると、並べ替えや行の削除の後も選択が同じ行に残る。並べ替えた列の見出しは、スクリーンリーダーに昇順か降順かを伝える。ファイルの行のように別の場所にある行は、スライスにせず `RowCount` と `Row` で渡せる。",
+			EN: "A table with sorting, filters, range selection, cell editing and frozen columns. Cells show text, badges, dots, bars or check boxes. A column has a fixed width, that of its content, or a share of the rest. With `RowKey` the selection stays on the same rows when they are sorted or deleted. The header of the sorted column tells a screen reader its order. Rows that live elsewhere, as the lines of a file, come through `RowCount` and `Row` without a slice of them.",
 		},
 		{
 			Name: "collection.Tree", Also: []string{"collection.TreeController", "collection.TreeMove", "collection.TreeDrop"}, Category: "data", Scene: sceneCollectionTree, Act: tabs(1),

@@ -95,7 +95,7 @@ API: [`collection.ReorderableList`](https://pkg.go.dev/github.com/bankai-tensei/
 
 ## collection.Table
 
-並べ替え、絞り込み、範囲選択、セルの編集、列の固定に対応した表。セルには文字のほか、バッジ、点、バー、チェックボックスを表示できる。`RowKey` を与えると、並べ替えや行の削除の後も選択が同じ行に残る。並べ替えた列の見出しは、スクリーンリーダーに昇順か降順かを伝える。ファイルの行のように別の場所にある行は、スライスにせず `RowCount` と `Row` で渡せる。
+並べ替え、絞り込み、範囲選択、セルの編集、列の固定に対応した表。セルには文字のほか、バッジ、点、バー、チェックボックスを表示できる。列の幅は、数値で決めるほか、中身に合わせたり、残りの幅いっぱいに広げたりできる。`RowKey` を与えると、並べ替えや行の削除の後も選択が同じ行に残る。並べ替えた列の見出しは、スクリーンリーダーに昇順か降順かを伝える。ファイルの行のように別の場所にある行は、スライスにせず `RowCount` と `Row` で渡せる。
 
 パッケージ: [`github.com/bankai-tensei/gowaku/widgets/collection`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection)
 
@@ -133,7 +133,7 @@ return basic.SizedBox{Width: 520, Height: 220, Child: collection.Table[task]{
 }}
 ```
 
-API: [`collection.Table`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#Table) · [`collection.TableColumn`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableColumn) · [`collection.TableController`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableController) · [`collection.TableSort`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableSort) · [`collection.TableFilter`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableFilter) · [`collection.TableEdit`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableEdit) · [`collection.TableEditor`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableEditor) · [`collection.CellKind`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#CellKind) · [`collection.CellTone`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#CellTone) · [`collection.RowRange`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#RowRange) · [`collection.SortOrder`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#SortOrder) · [`collection.TableSelectMode`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableSelectMode)
+API: [`collection.Table`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#Table) · [`collection.TableColumn`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableColumn) · [`collection.TableController`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableController) · [`collection.TableSort`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableSort) · [`collection.TableFilter`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableFilter) · [`collection.TableEdit`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableEdit) · [`collection.TableEditor`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableEditor) · [`collection.CellKind`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#CellKind) · [`collection.CellTone`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#CellTone) · [`collection.RowRange`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#RowRange) · [`collection.SortOrder`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#SortOrder) · [`collection.TableSelectMode`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#TableSelectMode) · [`collection.ColumnSizing`](https://pkg.go.dev/github.com/bankai-tensei/gowaku/widgets/collection#ColumnSizing)
 
 ## collection.Tree
 

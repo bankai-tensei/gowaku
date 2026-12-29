@@ -13,9 +13,12 @@ import (
 // columns show.
 type tableCol struct {
 	// model is the index of the column in Table.Columns.
-	model      int
-	title      string
-	width, min float32
+	model int
+	title string
+	// sizing is TableColumn.Sizing, or ColumnFixed once the column has a width
+	// from the controller, and start TableColumn.Width or its default.
+	sizing            ColumnSizing
+	start, width, min float32
 	// left is the start of the column from the start of the first one.
 	left                                     float32
 	trailing, sortable, editable, filterable bool
@@ -113,6 +116,10 @@ type tableCore struct {
 	frozen       int
 	// frozenW is the width of the frozen columns, and totalW that of all.
 	frozenW, totalW float32
+	// sized says a column takes its width from the layout, and sizes holds
+	// those widths, in the order of Table.Columns.
+	sized bool
+	sizes []tableColSize
 
 	th     *theme.Theme
 	shaper *text.Shaper
@@ -243,24 +250,24 @@ func (c *tableCore) build(ctx core.BuildContext, shaper *text.Shaper, cfg tableC
 	c.ctrl.clip(cfg.rows)
 	c.ctrl.remember(cfg.rows, cfg.key)
 	c.order = c.ctrl.displayOrder(c.order, len(c.models))
+	c.keepSizes()
 	c.cols = c.cols[:0]
-	c.frozenW = 0
-	var left float32
-	for j, m := range c.order {
+	c.sized = false
+	for _, m := range c.order {
 		col := c.models[m]
 		if w := c.ctrl.ColumnWidth(m); w > 0 {
-			col.width = w
+			col.width, col.sizing = w, ColumnFixed
+		}
+		if col.sizing != ColumnFixed {
+			// The width of the last layout, until the next one.
+			col.width = c.sizes[m].width
+			c.sized = true
 		}
 		col.width = max(col.width, col.min)
-		col.left = left
-		left += col.width
 		c.cols = append(c.cols, col)
-		if j < cfg.frozen {
-			c.frozenW = left
-		}
 	}
 	c.frozen = min(max(cfg.frozen, 0), len(c.cols))
-	c.totalW = left
+	c.placeColumns()
 	c.widgets = false
 	for j := range c.cols {
 		if c.cols[j].kind == CellWidget {
@@ -408,17 +415,22 @@ func (c *tableCore) rowVisible(r int) bool {
 	return r >= first && r < last && r-first < c.pool
 }
 
-// measured follows the size of the table after a layout.
+// measured follows the size of the table in a layout.
 func (c *tableCore) measured(w, h float32) {
 	c.viewW, c.viewH = w, h
 	c.vert.Metrics = layout.ScrollMetrics{View: float64(c.bodyH()), Content: float64(c.cfg.rows) * float64(c.rowH)}
 	c.vert.Scroller.SetLimit(c.vert.Metrics.Content - c.vert.Metrics.View)
-	c.horz.Metrics = layout.ScrollMetrics{View: float64(max(w-c.frozenW, 0)), Content: float64(c.totalW - c.frozenW)}
-	c.horz.Scroller.SetLimit(c.horz.Metrics.Content - c.horz.Metrics.View)
 	if need := c.poolSize(); need != c.pool {
 		c.pool = need
 		c.changed()
 	}
+}
+
+// columnsSized follows the widths of the columns in a layout, after measured
+// and sizeColumns.
+func (c *tableCore) columnsSized() {
+	c.horz.Metrics = layout.ScrollMetrics{View: float64(max(c.viewW-c.frozenW, 0)), Content: float64(c.totalW - c.frozenW)}
+	c.horz.Scroller.SetLimit(c.horz.Metrics.Content - c.horz.Metrics.View)
 }
 
 // reveal scrolls the cell of row r and column j, in the order they show, into

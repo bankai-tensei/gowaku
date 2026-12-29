@@ -35,6 +35,14 @@ type tableTextKey struct {
 	style tableStyle
 }
 
+// tableCutKey names a text that ends with an ellipsis to show in width. The
+// cuts have a map of their own because few texts are cut, and every cell of
+// every frame looks its whole text up by the smaller key.
+type tableCutKey struct {
+	tableTextKey
+	width float32
+}
+
 // tableStyle is one of the text styles of a table.
 type tableStyle uint8
 
@@ -46,6 +54,10 @@ const (
 
 type tableText struct {
 	layout *text.Layout
+	// cut is a whole text shaped to be cut to one line, made when a column is
+	// first too narrow for it, so that a drag of the edge does not shape it
+	// again at every width.
+	cut *text.Paragraph
 	// frame is the last paint that drew the text.
 	frame uint32
 }
@@ -62,7 +74,7 @@ func (tableBody) Key() core.Key { return nil }
 
 // CreateRenderObject implements core.RenderWidget.
 func (b tableBody) CreateRenderObject() core.RenderObject {
-	r := &renderTable{c: b.c, texts: make(map[tableTextKey]*tableText)}
+	r := &renderTable{c: b.c, texts: make(map[tableTextKey]*tableText), cuts: make(map[tableCutKey]*tableText)}
 	r.sortUp, r.sortDown, r.funnel, r.tick = sortChevron(true), sortChevron(false), funnelPath(), tickPath()
 	b.UpdateRenderObject(r)
 	return r
@@ -78,6 +90,10 @@ func (b tableBody) UpdateRenderObject(ro core.RenderObject) {
 	badge := th.Text.Section
 	if r.shaper != b.c.shaper || !r.body.SameLayout(th.Text.Body) || !r.head.SameLayout(head) || !r.badge.SameLayout(badge) {
 		clear(r.texts)
+		clear(r.cuts)
+		for i := range b.c.sizes {
+			b.c.sizes[i].cells = 0
+		}
 	}
 	r.shaper, r.body, r.head, r.badge = b.c.shaper, th.Text.Body, head, badge
 	r.MarkNeedsLayout()
@@ -100,8 +116,11 @@ type renderTable struct {
 
 	shaper            *text.Shaper
 	body, head, badge text.Style
-	texts             map[tableTextKey]*tableText
-	frame             uint32
+	// texts are the texts laid out whole, and cuts those that end with an
+	// ellipsis.
+	texts map[tableTextKey]*tableText
+	cuts  map[tableCutKey]*tableText
+	frame uint32
 
 	sortUp, sortDown, funnel, tick *paint.Path
 }
@@ -152,6 +171,9 @@ func (r *renderTable) Layout(cs layout.Constraints) geom.Size {
 	c := r.c
 	sz := cs.Constrain(geom.Size{W: cs.MaxW, H: cs.MaxH})
 	c.measured(sz.W, sz.H)
+	r.sizeColumns()
+	c.columnsSized()
+	c.openRequested()
 	if r.header != nil {
 		// The header and the rows place their cells from the scroll offsets,
 		// which their own constraints do not show.
@@ -372,37 +394,46 @@ func (r *renderTable) paintRow(cv *paint.Canvas, off geom.Offset, i, j0, j1 int)
 	}
 }
 
-// paintText draws s in the cell box, inset by the padding of a cell, cut at
-// its end when it is too long.
+// paintText draws s in the cell box, inset by the padding of a cell, ending
+// with an ellipsis when it is too long.
 func (r *renderTable) paintText(cv *paint.Canvas, s string, style tableStyle, box geom.Rect, trailing bool, color geom.Color) {
 	if s == "" {
 		return
 	}
-	l := r.layoutOf(s, style)
-	ts := l.Size()
-	room := box.W - 2*tablePadding
-	if room <= 0 {
-		return
+	left, right := box.X+tablePadding, box.X+box.W-tablePadding
+	l := r.fit(s, style, box.W-2*tablePadding)
+	x := left
+	if trailing {
+		x = max(right-l.Size().W, left)
 	}
-	at := geom.Offset{X: box.X + tablePadding, Y: box.Y + geom.Floor32((box.H-ts.H)/2+0.5)}
-	long := ts.W > room
-	if trailing && !long {
-		at.X = box.X + box.W - tablePadding - ts.W
-	}
-	if long {
-		cv.Save()
-		cv.ClipRect(geom.Rect{X: box.X + tablePadding, Y: box.Y, W: room, H: box.H})
-	}
-	runs := l.Runs()
-	for k := range runs {
-		cv.DrawGlyphs(&runs[k], at, color)
-	}
-	if long {
-		cv.Restore()
-	}
+	r.paintLayout(cv, l, x, box, right, color)
 }
 
-// layoutOf returns s shaped in a style of the table. Shaping a new string
+// fit returns s shaped in a style of the table to show in room: whole where it
+// fits, else cut to end with an ellipsis. Text of several lines stays whole,
+// for paintLayout to cut at the edge, since an ellipsis would leave out its
+// other lines. Room must come from the width of the column, not from places on
+// the screen, whose rounding changes as the table scrolls sideways.
+func (r *renderTable) fit(s string, style tableStyle, room float32) *text.Layout {
+	whole := r.layoutOf(s, style)
+	if room <= 0 || whole.Size().W <= room || whole.LineCount() > 1 {
+		return whole
+	}
+	k := tableCutKey{tableTextKey: tableTextKey{s: s, style: style}, width: room}
+	if t, ok := r.cuts[k]; ok {
+		t.frame = r.frame
+		return t.layout
+	}
+	t := r.texts[k.tableTextKey]
+	if t.cut == nil {
+		t.cut = r.shaper.Shape(s, r.styleOf(style).WithMaxLines(1))
+	}
+	l := t.cut.Layout(room)
+	r.cuts[k] = &tableText{layout: l, frame: r.frame}
+	return l
+}
+
+// layoutOf returns s shaped in a style of the table, whole. Shaping a new string
 // allocates, which a cache miss may do (CODING_STYLE §7).
 func (r *renderTable) layoutOf(s string, style tableStyle) *text.Layout {
 	k := tableTextKey{s: s, style: style}
@@ -410,16 +441,20 @@ func (r *renderTable) layoutOf(s string, style tableStyle) *text.Layout {
 		t.frame = r.frame
 		return t.layout
 	}
-	ts := r.body
-	switch style {
-	case styleHead:
-		ts = r.head
-	case styleBadge:
-		ts = r.badge
-	}
-	l := r.shaper.Shape(s, ts).Layout(geom.Inf)
+	l := r.shaper.Shape(s, r.styleOf(style)).Layout(geom.Inf)
 	r.texts[k] = &tableText{layout: l, frame: r.frame}
 	return l
+}
+
+// styleOf returns the text style that style stands for.
+func (r *renderTable) styleOf(style tableStyle) text.Style {
+	switch style {
+	case styleHead:
+		return r.head
+	case styleBadge:
+		return r.badge
+	}
+	return r.body
 }
 
 // evict forgets texts once there are many more of them than cells in view:
@@ -427,20 +462,25 @@ func (r *renderTable) layoutOf(s string, style tableStyle) *text.Layout {
 // last paint did not draw. A scroll back and forth keeps its texts.
 func (r *renderTable) evict(rows int) {
 	keep := max(tableTextCache, 4*(rows+1)*len(r.c.cols))
-	if len(r.texts) <= keep {
+	evictTexts(r.texts, keep, r.frame)
+	evictTexts(r.cuts, keep, r.frame)
+}
+
+func evictTexts[K comparable](texts map[K]*tableText, keep int, frame uint32) {
+	if len(texts) <= keep {
 		return
 	}
-	for k, t := range r.texts {
-		if r.frame-t.frame > tableTextAge {
-			delete(r.texts, k)
+	for k, t := range texts {
+		if frame-t.frame > tableTextAge {
+			delete(texts, k)
 		}
 	}
-	if len(r.texts) <= 2*keep {
+	if len(texts) <= 2*keep {
 		return
 	}
-	for k, t := range r.texts {
-		if t.frame != r.frame {
-			delete(r.texts, k)
+	for k, t := range texts {
+		if t.frame != frame {
+			delete(texts, k)
 		}
 	}
 }

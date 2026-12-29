@@ -38,6 +38,8 @@ func (c *tableCore) editKey(e *core.KeyEvent) bool {
 // startEdit opens the editor of the cell of row and column j, in the order
 // they show, if the column is editable.
 func (c *tableCore) startEdit(row, j int) {
+	// The user edits another cell than the code asked for before.
+	c.ctrl.edit = cellRequest{}
 	if row < 0 || row >= c.cfg.rows || j < 0 || j >= len(c.cols) || !c.cols[j].editable {
 		return
 	}
@@ -53,6 +55,19 @@ func (c *tableCore) startEdit(row, j int) {
 	c.editStart = c.editText
 	c.editSeq++
 	c.changed()
+}
+
+// openRequested opens the editor that TableController.EditCell asked for. It
+// runs in the layout after the build with the new rows, which knows how far the
+// table scrolls and how wide its columns are; a table without room for a row
+// keeps the request until it has some.
+func (c *tableCore) openRequested() {
+	req := c.ctrl.edit
+	if !req.open || c.bodyH() <= 0 {
+		return
+	}
+	c.ctrl.edit = cellRequest{}
+	c.startEdit(req.row, c.displayOf(req.column))
 }
 
 // typed takes text typed while a cell, not an editor, has the keyboard. Text
